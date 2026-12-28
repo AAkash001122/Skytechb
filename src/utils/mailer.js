@@ -48,3 +48,19 @@ export async function sendResetEmail({ to, link }) {
     `<p style="color:#666;font-size:13px">This link expires in 30 minutes. If you did not ask for this, ignore this email.</p></div>`;
   await getTransporter().sendMail({ from, to, subject: 'Reset your SkyTech admin password', text, html });
 }
+
+export async function sendVisitAlert({ to, visit }) {
+  if (!mailConfigured()) throw new Error('Email is not configured on the server (SMTP_* variables).');
+  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
+  const text = [
+    `${visit.firstVisit ? 'A new visitor' : 'A returning visitor'} is on your SkyTech website.`,
+    '',
+    `Page: ${visit.path}`,
+    `Came from: ${visit.source}`,
+    `Device: ${visit.device}, ${visit.browser} on ${visit.os}`,
+    `Timezone: ${visit.timezone || 'unknown'}`,
+    '',
+    'See the full activity in your admin panel. Alerts are sent at most once every 30 minutes.',
+  ].join('\n');
+  await getTransporter().sendMail({ from, to, subject: 'SkyTech: someone is visiting your website', text });
+}

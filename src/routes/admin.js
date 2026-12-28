@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import User from '../models/User.js';
 import Lead from '../models/Lead.js';
+import Visit from '../models/Visit.js';
+import { ONLINE_MS } from './activity.js';
 import { requireAdmin, signToken } from '../middleware/auth.js';
 import { sendReplyEmail, sendResetEmail } from '../utils/mailer.js';
 import { EMAIL_RE, hashPassword, passwordError, verifyPassword } from '../utils/password.js';
@@ -126,13 +128,24 @@ const unreadFilter = { isRead: { $ne: true } };
 
 router.get('/notifications', async (_req, res, next) => {
   try {
-    const [unread, latest] = await Promise.all([
+    const [unread, latest, online, lastVisit] = await Promise.all([
       Lead.countDocuments(unreadFilter),
       Lead.find(unreadFilter).sort({ createdAt: -1 }).limit(5).select('name email subject projectType message createdAt').lean(),
+      Visit.countDocuments({ lastSeen: { $gte: new Date(Date.now() - ONLINE_MS) } }),
+      Visit.findOne().sort({ startedAt: -1 }).select('firstVisit device browser source startedAt pages').lean(),
     ]);
     res.json({
       ok: true,
       unread,
+      online,
+      lastVisit: lastVisit && {
+        _id: lastVisit._id,
+        firstVisit: lastVisit.firstVisit,
+        device: lastVisit.device,
+        browser: lastVisit.browser,
+        source: lastVisit.source,
+        path: lastVisit.pages[0]?.path ?? '/',
+      },
       items: latest.map((m) => ({
         _id: m._id,
         name: m.name,

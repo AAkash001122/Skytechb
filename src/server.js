@@ -8,6 +8,8 @@ import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
 import { adminAudioRouter, publicAudioRouter } from './routes/audio.js';
 import { requireAdmin } from './middleware/auth.js';
+import activityRouter from './routes/activity.js';
+import adminActivityRouter from './routes/adminActivity.js';
 
 const { PORT = 5000, MONGODB_URI, JWT_SECRET, CORS_ORIGIN = 'http://localhost:5173' } = process.env;
 
@@ -15,15 +17,19 @@ const { PORT = 5000, MONGODB_URI, JWT_SECRET, CORS_ORIGIN = 'http://localhost:51
 const allowedOrigins = CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
 
 const app = express();
+// Behind a hosting proxy (Render, Railway, Nginx) set TRUST_PROXY=1 so rate limits apply per visitor, not to the proxy.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'] }));
 app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/contact', contactRouter);
+app.use('/api/activity', activityRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/settings/audio', publicAudioRouter);
 app.use('/api/admin/audio', requireAdmin, adminAudioRouter); // before adminRouter so the raw-body upload parser is used
+app.use('/api/admin/activity', requireAdmin, adminActivityRouter);
 app.use('/api/admin', adminRouter);
 
 app.use((_req, res) => res.status(404).json({ ok: false, message: 'Not found' }));
