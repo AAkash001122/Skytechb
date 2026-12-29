@@ -15,7 +15,9 @@ import { publicThemeRouter, adminThemeRouter } from './routes/theme.js';
 const { PORT = 5000, MONGODB_URI, JWT_SECRET, CORS_ORIGIN = 'http://localhost:5173' } = process.env;
 
 // Browsers send the origin without a trailing slash, so tolerate a pasted "https://site.vercel.app/" and stray spaces/empty entries.
-const allowedOrigins = CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
+// The live website is always allowed, so a missing CORS_ORIGIN setting on the host cannot lock it out.
+const SITE_ORIGIN = 'https://skytechf-uwsw.vercel.app';
+const allowedOrigins = [...new Set([SITE_ORIGIN, ...CORS_ORIGIN.split(',')])].map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
 
 const app = express();
 // Behind a hosting proxy (Render, Railway, Nginx) set TRUST_PROXY=1 so rate limits apply per visitor, not to the proxy.
