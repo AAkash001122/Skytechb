@@ -12,6 +12,7 @@ import activityRouter from './routes/activity.js';
 import adminActivityRouter from './routes/adminActivity.js';
 import githubRouter from './routes/github.js';
 import workMailRouter from './routes/workMail.js';
+import vaultRouter from './routes/vault.js';
 import { publicThemeRouter, adminThemeRouter } from './routes/theme.js';
 
 const { PORT = 5000, MONGODB_URI, JWT_SECRET, CORS_ORIGIN = 'http://localhost:5173' } = process.env;
@@ -26,6 +27,8 @@ const app = express();
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'] }));
+// Before the small JSON parser below: notes are longer than it allows, and uploads are raw files.
+app.use('/api/admin/vault', requireAdmin, vaultRouter);
 app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));
