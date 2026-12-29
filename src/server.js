@@ -28,7 +28,7 @@ app.use(helmet());
 app.use(cors({ origin: allowedOrigins, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'] }));
 app.use(express.json({ limit: '20kb' }));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));
 app.use('/api/contact', contactRouter);
 app.use('/api/activity', activityRouter);
 app.use('/api/auth', authRouter);
