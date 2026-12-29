@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import Visit from '../models/Visit.js';
@@ -19,6 +20,23 @@ function describe(ua) {
   const os = [[/windows/i, 'Windows'], [/android/i, 'Android'], [/iphone|ipad|ipod/i, 'iOS'], [/mac os/i, 'macOS'],
     [/linux/i, 'Linux']].find(([rx]) => rx.test(ua))?.[1] ?? 'Other';
   return { device, browser, os };
+}
+
+// Render sits behind Cloudflare, which sets these headers to the real visitor address.
+function clientIp(req) {
+  const forwarded = req.get('x-forwarded-for')?.split(',')[0];
+  const found = [req.get('cf-connecting-ip'), req.get('true-client-ip'), forwarded, req.ip]
+    .map((v) => v?.trim().replace(/^::ffff:/, ''))
+    .find((v) => v && isIP(v));
+  return found ?? '';
+}
+
+// Browsers never reveal the owner's device name; the model (mostly Android) or the kind of device is what exists.
+function deviceName(ua, model, device) {
+  if (model) return model;
+  const known = [[/iphone/i, 'iPhone'], [/ipad/i, 'iPad'], [/android/i, device === 'Tablet' ? 'Android tablet' : 'Android phone'],
+    [/windows/i, 'Windows PC'], [/macintosh|mac os/i, 'Mac'], [/cros/i, 'Chromebook'], [/linux/i, 'Linux PC']];
+  return known.find(([rx]) => rx.test(ua))?.[1] ?? device;
 }
 
 let lastAlert = 0;
@@ -68,8 +86,11 @@ router.post(
         const view = { lastSeen: now, $push: { pages: { $each: [{ vid: text(req.body.viewId, 40), path, at: now, seconds: 0, scroll: 0 }], $slice: -MAX_ENTRIES } } };
         const updated = await Visit.updateOne(filter, view);
         if (!updated.matchedCount) {
+          const details = describe(ua);
           const visit = {
-            ...describe(ua),
+            ...details,
+            ip: clientIp(req),
+            deviceName: deviceName(ua, text(req.body.model, 60), details.device),
             firstVisit: !(await Visit.exists({ visitorId })),
             startedAt: now,
             source: text(req.body.referrer, 100) || 'Direct',

@@ -128,24 +128,17 @@ const unreadFilter = { isRead: { $ne: true } };
 
 router.get('/notifications', async (_req, res, next) => {
   try {
-    const [unread, latest, online, lastVisit] = await Promise.all([
+    const [unread, latest, online, visits] = await Promise.all([
       Lead.countDocuments(unreadFilter),
       Lead.find(unreadFilter).sort({ createdAt: -1 }).limit(5).select('name email subject projectType message createdAt').lean(),
       Visit.countDocuments({ lastSeen: { $gte: new Date(Date.now() - ONLINE_MS) } }),
-      Visit.findOne().sort({ startedAt: -1 }).select('firstVisit device browser source startedAt pages').lean(),
+      Visit.find().sort({ startedAt: -1 }).limit(10).select('firstVisit device deviceName ip browser os source startedAt pages').lean(),
     ]);
     res.json({
       ok: true,
       unread,
       online,
-      lastVisit: lastVisit && {
-        _id: lastVisit._id,
-        firstVisit: lastVisit.firstVisit,
-        device: lastVisit.device,
-        browser: lastVisit.browser,
-        source: lastVisit.source,
-        path: lastVisit.pages[0]?.path ?? '/',
-      },
+      visits: visits.map(({ pages, ...v }) => ({ ...v, path: pages[0]?.path ?? '/' })),
       items: latest.map((m) => ({
         _id: m._id,
         name: m.name,
