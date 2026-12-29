@@ -10,6 +10,8 @@ import { adminAudioRouter, publicAudioRouter } from './routes/audio.js';
 import { requireAdmin } from './middleware/auth.js';
 import activityRouter from './routes/activity.js';
 import adminActivityRouter from './routes/adminActivity.js';
+import githubRouter from './routes/github.js';
+import workMailRouter from './routes/workMail.js';
 import { publicThemeRouter, adminThemeRouter } from './routes/theme.js';
 
 const { PORT = 5000, MONGODB_URI, JWT_SECRET, CORS_ORIGIN = 'http://localhost:5173' } = process.env;
@@ -35,6 +37,8 @@ app.use('/api/settings/theme', publicThemeRouter);
 app.use('/api/admin/audio', requireAdmin, adminAudioRouter); // before adminRouter so the raw-body upload parser is used
 app.use('/api/admin/activity', requireAdmin, adminActivityRouter);
 app.use('/api/admin/theme', requireAdmin, adminThemeRouter);
+app.use('/api/admin/github', requireAdmin, githubRouter);
+app.use('/api/admin/work-mail', requireAdmin, workMailRouter);
 app.use('/api/admin', adminRouter);
 
 app.use((_req, res) => res.status(404).json({ ok: false, message: 'Not found' }));
