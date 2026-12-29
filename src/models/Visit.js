@@ -15,8 +15,10 @@ const visitSchema = new mongoose.Schema({
   browser: { type: String, default: 'Other' },
   os: { type: String, default: 'Other' },
   timezone: { type: String, default: '' },
+  screen: { type: String, default: '' },
   language: { type: String, default: '' },
-  pages: { type: [{ _id: false, path: String, at: Date }], default: [] },
+  // seconds = time the page was actually visible; scroll = how far down it was seen (percent)
+  pages: { type: [{ _id: false, vid: String, path: String, at: Date, seconds: Number, scroll: Number }], default: [] },
   actions: { type: [{ _id: false, name: String, at: Date }], default: [] },
 });
 
