@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { ImapFlow } from 'imapflow';
 
-// Mounted behind requireAdmin. Reads ONLY mail sent by Upwork and Indeed, and only its sender, subject, date and
+// Mounted behind requireAdmin. Reads ONLY mail sent by Upwork, Indeed, WorkIndia and Apna, and only its sender, subject, date and
 // read/unread flag. The mailbox is opened read-only: nothing is marked, moved, deleted or sent.
-const SOURCES = { upwork: ['upwork.com'], indeed: ['indeed.com', 'indeedemail.com'] };
+const SOURCES = { upwork: ['upwork.com'], indeed: ['indeed.com', 'indeedemail.com'], workindia: ['workindia.in'], apna: ['apna.co'] };
 const QUERY = `from:(${Object.values(SOURCES).flat().join(' OR ')}) newer_than:30d`;
 const CACHE_MS = 60 * 1000;
 const LIMIT = 30;
 
-/** "upwork", "indeed" or null. Checks the real sender domain, so look-alike addresses are ignored. */
+/** The platform id, or null. Checks the real sender domain, so look-alike addresses are ignored. */
 export function sourceOf(address = '') {
   const domain = address.toLowerCase().split('@').pop();
   return Object.keys(SOURCES).find((id) => SOURCES[id].some((d) => domain === d || domain.endsWith(`.${d}`))) ?? null;
