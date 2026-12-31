@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { perVisitor } from '../middleware/clientKey.js';
 import User from '../models/User.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { loginLimit } from '../middleware/loginLimit.js';
@@ -10,6 +11,7 @@ const router = Router();
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  ...perVisitor,
   standardHeaders: true,
   legacyHeaders: false,
   message: { ok: false, message: 'Too many attempts. Please try again later.' },

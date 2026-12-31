@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { perVisitor } from '../middleware/clientKey.js';
 import Visit from '../models/Visit.js';
 import { sendVisitAlert } from '../utils/mailer.js';
 
@@ -50,7 +51,7 @@ const router = Router();
 
 router.post(
   '/',
-  rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { ok: false } }),
+  rateLimit({ ...perVisitor, windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { ok: false } }),
   async (req, res, next) => {
     try {
       const { type, sessionId, visitorId } = req.body ?? {};

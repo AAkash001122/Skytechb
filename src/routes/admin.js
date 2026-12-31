@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 import rateLimit from 'express-rate-limit';
+import { perVisitor } from '../middleware/clientKey.js';
 import User from '../models/User.js';
 import Lead from '../models/Lead.js';
 import Visit from '../models/Visit.js';
@@ -31,6 +32,7 @@ router.post('/login', loginLimit, async (req, res, next) => {
 const resetLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  ...perVisitor,
   standardHeaders: true,
   legacyHeaders: false,
   message: { ok: false, message: 'Too many requests. Please try again later.' },
