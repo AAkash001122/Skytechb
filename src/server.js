@@ -14,7 +14,6 @@ import githubRouter from './routes/github.js';
 import workMailRouter from './routes/workMail.js';
 import { publicReportRouter, adminReportRouter } from './routes/report.js';
 import vaultRouter from './routes/vault.js';
-import showcaseRouter from './routes/showcase.js';
 import { publicAnnouncementRouter, adminAnnouncementRouter } from './routes/announcement.js';
 import { publicThemeRouter, adminThemeRouter } from './routes/theme.js';
 
@@ -36,7 +35,6 @@ app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));
 app.use('/api/contact', contactRouter);
-app.use('/api/showcase', showcaseRouter);
 app.use('/api/report', publicReportRouter);
 app.use('/api/activity', activityRouter);
 app.use('/api/auth', authRouter);
