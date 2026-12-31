@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import Visit from '../models/Visit.js';
+import Lead from '../models/Lead.js';
 import { ONLINE_MS } from './activity.js';
 
 // Mounted behind requireAdmin.
@@ -46,6 +47,40 @@ const shape = (s = {}) => ({
   bounceRate: s.visits ? Math.round((s.bounces / s.visits) * 100) : 0,
 });
 
+// What a visit did, read from its pages and clicks.
+const CONTACT_CLICKS = ['WhatsApp click', 'Phone call click', 'Email click', 'Enquiry form sent'];
+const anyOf = (field, values) => ({ $gt: [{ $size: { $setIntersection: [field, values] } }, 0] });
+const tally = (condition) => ({ $sum: { $cond: [condition, 1, 0] } });
+const behaviour = [
+  {
+    $group: {
+      _id: null,
+      visits: { $sum: 1 },
+      newVisits: tally('$firstVisit'),
+      explored: tally({ $or: [{ $gt: [{ $size: '$pages' }, 1] }, { $gte: [{ $max: '$pages.scroll' }, 50] }] }),
+      stayed: tally({ $gte: [{ $sum: '$pages.seconds' }, 30] }),
+      sawWork: tally(anyOf('$pages.path', ['/portfolio', '/services'])),
+      sawContact: tally({ $or: [anyOf('$pages.path', ['/contact']), anyOf('$actions.name', ['Get a quote / contact click'])] }),
+      reached: tally(anyOf('$actions.name', CONTACT_CLICKS)),
+    },
+  },
+];
+
+/** 0-100: how interested a visit looks, with the reasons, so the number is never a mystery. */
+function interest(v) {
+  const names = v.actions.map((a) => a.name);
+  const seconds = v.pages.reduce((sum, p) => sum + (p.seconds ?? 0), 0);
+  const signals = [
+    [names.some((n) => CONTACT_CLICKS.includes(n)), 40, 'Tried to contact you'],
+    [v.pages.some((p) => p.path === '/contact'), 20, 'Opened the contact page'],
+    [names.some((n) => n.startsWith('Opened project')), 10, 'Opened a project'],
+    [v.pages.length > 2, 15, `${v.pages.length} pages seen`],
+    [seconds >= 60, 15, 'Stayed over a minute'],
+    [!v.firstVisit, 10, 'Came back again'],
+  ].filter(([hit]) => hit);
+  return { score: Math.min(100, signals.reduce((sum, s) => sum + s[1], 0)), reasons: signals.map((s) => s[2]) };
+}
+
 const publicVisit = (onlineSince) => ({ visitorId, sessionId, ...v }) => ({
   ...v,
   visitor: visitorId.slice(0, 6),
@@ -67,7 +102,7 @@ router.get('/', async (req, res, next) => {
     if (req.query.filter === 'clicked') filter['actions.0'] = { $exists: true };
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
 
-    const [[facets], [previous], live, matching, visits] = await Promise.all([
+    const [[facets], [previous], live, matching, visits, enquiries, enquiriesBefore, candidates] = await Promise.all([
       Visit.aggregate([
         { $match: current },
         {
@@ -90,6 +125,8 @@ router.get('/', async (req, res, next) => {
             browsers: countBy('browser'),
             systems: countBy('os'),
             timezones: countBy('timezone'),
+            behaviour,
+            week: [{ $group: { _id: { day: { $isoDayOfWeek: { date: '$startedAt', timezone: TZ } }, hour: { $hour: { date: '$startedAt', timezone: TZ } } }, count: { $sum: 1 } } }],
           },
         },
       ]),
@@ -97,6 +134,9 @@ router.get('/', async (req, res, next) => {
       Visit.find({ lastSeen: { $gte: onlineSince } }).sort({ lastSeen: -1 }).limit(20).lean(),
       Visit.countDocuments(filter),
       Visit.find(filter).sort({ lastSeen: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
+      Lead.countDocuments({ createdAt: { $gte: since } }),
+      Lead.countDocuments({ createdAt: { $gte: before, $lt: since } }),
+      Visit.find({ ...current, $or: [{ 'actions.0': { $exists: true } }, { 'pages.path': '/contact' }, { 'pages.2': { $exists: true } }] }).sort({ lastSeen: -1 }).limit(200).lean(),
     ]);
 
     const counts = new Map(facets.series.map((d) => [d._id, d.count]));
@@ -109,9 +149,22 @@ router.get('/', async (req, res, next) => {
     const hourly = new Map(facets.hours.map((h) => [h._id, h.count]));
     const list = (rows) => rows.map((r) => ({ label: r._id || 'Unknown', count: r.count }));
 
+    const week = Array.from({ length: 7 }, () => Array(24).fill(0));
+    facets.week.forEach(({ _id, count }) => { week[_id.day - 1][_id.hour] = count; });
+    const { _id, ...did } = facets.behaviour[0] ?? { visits: 0, newVisits: 0, explored: 0, stayed: 0, sawWork: 0, sawContact: 0, reached: 0 };
+    const interested = candidates
+      .map((v) => ({ ...publicVisit(onlineSince)(v), ...interest(v) }))
+      .filter((v) => v.score >= 25)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
+
     res.json({
       ok: true,
       days,
+      behaviour: did,
+      week,
+      enquiries: { now: enquiries, before: enquiriesBefore },
+      interested,
       totals: shape(facets.totals[0]),
       previous: shape(previous),
       series,
