@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import User from '../models/User.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
+import { loginLimit } from '../middleware/loginLimit.js';
 import { EMAIL_RE, hashPassword, passwordError, verifyPassword } from '../utils/password.js';
 
 const router = Router();
@@ -17,8 +18,10 @@ const limiter = rateLimit({
 const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role });
 const duplicate = { ok: false, errors: { email: 'An account with this email already exists.' } };
 
-// Public registration always creates role "user"; admins are only created with `npm run create-admin`.
+// Public registration is closed unless ALLOW_REGISTRATION=true: the website has no sign-up form.
+// Accounts it creates are always role "user"; admins are only created with `npm run create-admin`.
 router.post('/register', limiter, async (req, res, next) => {
+  if (process.env.ALLOW_REGISTRATION !== 'true') return res.status(404).json({ ok: false, message: 'Not found' });
   try {
     const { name, email, password } = req.body ?? {};
     const errors = {};
@@ -43,7 +46,7 @@ router.post('/register', limiter, async (req, res, next) => {
   }
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', loginLimit, async (req, res, next) => {
   try {
     const { email, password } = req.body ?? {};
     if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || typeof password !== 'string' || !password) {

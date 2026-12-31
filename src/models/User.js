@@ -9,8 +9,14 @@ const userSchema = new mongoose.Schema(
     // Only the SHA-256 hash of the reset token is stored; the raw token exists only in the emailed link.
     resetTokenHash: { type: String, select: false },
     resetTokenExpires: { type: Date, select: false },
+    passwordChangedAt: { type: Date }, // tokens issued before this are refused
   },
   { timestamps: true }
 );
+
+// Whatever changes the password (change, reset, script), older sessions stop working.
+userSchema.pre('save', function markPasswordChange() {
+  if (!this.isNew && this.isModified('passwordHash')) this.passwordChangedAt = new Date();
+});
 
 export default mongoose.model('User', userSchema);

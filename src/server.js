@@ -12,6 +12,7 @@ import activityRouter from './routes/activity.js';
 import adminActivityRouter from './routes/adminActivity.js';
 import githubRouter from './routes/github.js';
 import workMailRouter from './routes/workMail.js';
+import { publicReportRouter, adminReportRouter } from './routes/report.js';
 import vaultRouter from './routes/vault.js';
 import { publicAnnouncementRouter, adminAnnouncementRouter } from './routes/announcement.js';
 import { publicThemeRouter, adminThemeRouter } from './routes/theme.js';
@@ -34,6 +35,7 @@ app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));
 app.use('/api/contact', contactRouter);
+app.use('/api/report', publicReportRouter);
 app.use('/api/activity', activityRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/settings/audio', publicAudioRouter);
@@ -41,6 +43,7 @@ app.use('/api/settings/theme', publicThemeRouter);
 app.use('/api/admin/audio', requireAdmin, adminAudioRouter); // before adminRouter so the raw-body upload parser is used
 app.use('/api/admin/activity', requireAdmin, adminActivityRouter);
 app.use('/api/admin/theme', requireAdmin, adminThemeRouter);
+app.use('/api/admin/reports', requireAdmin, adminReportRouter);
 app.use('/api/admin/github', requireAdmin, githubRouter);
 app.use('/api/admin/work-mail', requireAdmin, workMailRouter);
 app.use('/api/settings/announcement', publicAnnouncementRouter);

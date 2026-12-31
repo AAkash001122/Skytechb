@@ -14,8 +14,9 @@ export async function requireAuth(req, res, next) {
   if (!token) return res.status(401).json({ ok: false, message: 'Authentication required.' });
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.sub).select('email name role');
-    if (!user) return res.status(401).json({ ok: false, message: 'Session expired. Please sign in again.' });
+    const user = await User.findById(payload.sub).select('email name role passwordChangedAt');
+    const stale = user?.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000);
+    if (!user || stale) return res.status(401).json({ ok: false, message: 'Session expired. Please sign in again.' });
     req.user = user;
     next();
   } catch (err) {

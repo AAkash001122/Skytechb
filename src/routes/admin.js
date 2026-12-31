@@ -7,12 +7,13 @@ import Lead from '../models/Lead.js';
 import Visit from '../models/Visit.js';
 import { ONLINE_MS } from './activity.js';
 import { requireAdmin, signToken } from '../middleware/auth.js';
+import { loginLimit } from '../middleware/loginLimit.js';
 import { sendReplyEmail, sendResetEmail } from '../utils/mailer.js';
 import { EMAIL_RE, hashPassword, passwordError, verifyPassword } from '../utils/password.js';
 
 const router = Router();
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', loginLimit, async (req, res, next) => {
   try {
     const { email, password } = req.body ?? {};
     if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || typeof password !== 'string' || !password) {
@@ -110,7 +111,8 @@ router.post('/change-password', async (req, res, next) => {
     }
     admin.passwordHash = await hashPassword(newPassword);
     await admin.save();
-    res.json({ ok: true, message: 'Password changed.' });
+    // Older sessions are now invalid, so this one gets a fresh token.
+    res.json({ ok: true, message: 'Password changed.', token: signToken(admin) });
   } catch (err) {
     next(err);
   }
